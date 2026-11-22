@@ -479,6 +479,14 @@ extension View {
         return toolbarTitleDisplayMode(ToolbarTitleDisplayMode(rawValue: bridgedMode) ?? .automatic)
     }
 
+    public func toolbarTitleRevealsOnScroll(_ reveals: Bool = true) -> any View {
+        #if SKIP
+        return preference(key: ToolbarPreferenceKey.self, value: ToolbarPreferences(titleRevealsOnScroll: reveals))
+        #else
+        return self
+        #endif
+    }
+
     public func toolbarTitleMenu(@ViewBuilder content: () -> any View) -> any View {
         #if SKIP
         return preference(key: ToolbarContentPreferenceKey.self, value: ToolbarContentPreferences(content: [ToolbarTitleMenu(content: content)]))
@@ -514,12 +522,14 @@ struct ToolbarPreferenceKey: PreferenceKey {
 struct ToolbarPreferences: Equatable {
     let titleDisplayMode: ToolbarTitleDisplayMode?
     let backButtonHidden: Bool?
+    let titleRevealsOnScroll: Bool?
     let navigationBar: ToolbarBarPreferences?
     let bottomBar: ToolbarBarPreferences?
 
-    init(titleDisplayMode: ToolbarTitleDisplayMode? = nil, backButtonHidden: Bool? = nil, navigationBar: ToolbarBarPreferences? = nil, bottomBar: ToolbarBarPreferences? = nil) {
+    init(titleDisplayMode: ToolbarTitleDisplayMode? = nil, backButtonHidden: Bool? = nil, titleRevealsOnScroll: Bool? = nil, navigationBar: ToolbarBarPreferences? = nil, bottomBar: ToolbarBarPreferences? = nil) {
         self.titleDisplayMode = titleDisplayMode
         self.backButtonHidden = backButtonHidden
+        self.titleRevealsOnScroll = titleRevealsOnScroll
         self.navigationBar = navigationBar
         self.bottomBar = bottomBar
     }
@@ -542,10 +552,11 @@ struct ToolbarPreferences: Equatable {
         self.bottomBar = bottomBar
         self.titleDisplayMode = nil
         self.backButtonHidden = nil
+        self.titleRevealsOnScroll = nil
     }
 
     func reduce(_ next: ToolbarPreferences) -> ToolbarPreferences {
-        return ToolbarPreferences(titleDisplayMode: next.titleDisplayMode ?? titleDisplayMode, backButtonHidden: next.backButtonHidden ?? backButtonHidden, navigationBar: reduceBar(navigationBar, next.navigationBar), bottomBar: reduceBar(bottomBar, next.bottomBar))
+        return ToolbarPreferences(titleDisplayMode: next.titleDisplayMode ?? titleDisplayMode, backButtonHidden: next.backButtonHidden ?? backButtonHidden, titleRevealsOnScroll: next.titleRevealsOnScroll ?? titleRevealsOnScroll, navigationBar: reduceBar(navigationBar, next.navigationBar), bottomBar: reduceBar(bottomBar, next.bottomBar))
     }
 
     private func reduceBar(_ bar: ToolbarBarPreferences?, _ next: ToolbarBarPreferences?) -> ToolbarBarPreferences? {
@@ -557,7 +568,7 @@ struct ToolbarPreferences: Equatable {
     }
 
     public static func ==(lhs: ToolbarPreferences, rhs: ToolbarPreferences) -> Bool {
-        return lhs.titleDisplayMode == rhs.titleDisplayMode && lhs.backButtonHidden == rhs.backButtonHidden && lhs.navigationBar == rhs.navigationBar && lhs.bottomBar == rhs.bottomBar
+        return lhs.titleDisplayMode == rhs.titleDisplayMode && lhs.backButtonHidden == rhs.backButtonHidden && lhs.titleRevealsOnScroll == rhs.titleRevealsOnScroll && lhs.navigationBar == rhs.navigationBar && lhs.bottomBar == rhs.bottomBar
     }
 }
 

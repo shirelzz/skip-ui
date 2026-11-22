@@ -12,6 +12,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,6 +63,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -432,19 +435,27 @@ public struct NavigationStack : View, Renderable {
                             scrolledContainerColor: topBarBackgroundColor,
                             titleContentColor: MaterialTheme.colorScheme.onSurface
                         )
+                        let titleRevealsOnScroll = isInlineTitleDisplayMode && arguments.toolbarPreferences.titleRevealsOnScroll == true
                         let topBarTitle: @Composable () -> Void = {
+                            var titleModifier: Modifier = Modifier
+                            if titleRevealsOnScroll {
+                                // Match the Material top app bar's container color transition
+                                let isRevealed = remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > Float(0.01) } }
+                                let titleAlpha = animateFloatAsState(targetValue: isRevealed.value ? Float(1.0) : Float(0.0), animationSpec: spring(stiffness: androidx.compose.animation.core.Spring.StiffnessMediumLow), label: "NavigationTitleReveal")
+                                titleModifier = Modifier.graphicsLayer { alpha = titleAlpha.value }
+                            }
                             if let titleMenu {
                                 let menuModifier = Modifier.clickable(interactionSource: interactionSource, indication: nil, onClick: {
                                     titleMenu.toggleMenu()
                                 })
                                 let arrangement = Arrangement.spacedBy(2.dp, alignment: androidx.compose.ui.Alignment.CenterHorizontally)
-                                Row(modifier: menuModifier, horizontalArrangement: arrangement, verticalAlignment: androidx.compose.ui.Alignment.CenterVertically) {
+                                Row(modifier: menuModifier.then(titleModifier), horizontalArrangement: arrangement, verticalAlignment: androidx.compose.ui.Alignment.CenterVertically) {
                                     androidx.compose.material3.Text(title.localizedTextString(), maxLines: 1, overflow: TextOverflow.Ellipsis)
                                     Image(systemName: "chevron.down").accessibilityHidden(true).Compose(context: context)
                                 }
                                 titleMenu.Render(context: context)
                             } else {
-                                androidx.compose.material3.Text(title.localizedTextString(), maxLines: 1, overflow: TextOverflow.Ellipsis)
+                                androidx.compose.material3.Text(title.localizedTextString(), modifier: titleModifier, maxLines: 1, overflow: TextOverflow.Ellipsis)
                             }
                         }
                         let topBarNavigationIcon: @Composable () -> Void = {
