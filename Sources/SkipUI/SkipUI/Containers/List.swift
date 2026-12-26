@@ -29,6 +29,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -63,6 +64,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
@@ -82,6 +84,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntRect
@@ -98,6 +101,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.launch
 import org.burnoutcrew.reorderable.ReorderableItem
 import org.burnoutcrew.reorderable.ReorderableLazyListState
@@ -294,12 +298,24 @@ public final class List : View, Renderable {
         })
         let density = LocalDensity.current.density
         let driver = remember(reorderableState.listState) { LazyScrollDriver(list: reorderableState.listState, items: itemCollector, density: density, isList: true) }
+        var overflow = arguments.isBottomAdjacent.value ? LocalSheetOverflow.current : 0.dp
+        if overflow > 0.dp {
+            // Back dismisses the keyboard first. Only react to visibility, not each animation frame.
+            let ime = windowKeyboardInsets()
+            let imeDensity = LocalDensity.current
+            let keyboardVisible = remember(ime, imeDensity) { derivedStateOf { ime.getBottom(imeDensity) > 0 } }
+            if keyboardVisible.value {
+                overflow = 0.dp
+            }
+        }
+        let overflowPixels = with(LocalDensity.current) { overflow.roundToPx() }
         // The header and footer reserve the space beneath any bars: views scrolled to align within it, and geometry
         // reports it as the content insets
         let insets = EdgeInsets(top: Double(arguments.headerSafeAreaHeight.value), leading: 0.0, bottom: Double(arguments.footerSafeAreaHeight.value), trailing: 0.0)
         // Only plain section headers are sticky
         let hasStickyHeaders = styling.style == .plain
         SideEffect {
+            driver.viewportOverflow.value = overflowPixels
             driver.contentInsets.value = insets
             driver.hasStickyHeaders = hasStickyHeaders
         }
@@ -341,6 +357,19 @@ public final class List : View, Renderable {
         if let contentMargins = EnvironmentValues.shared._contentMargins?.asComposePaddingValues(for: .automatic) {
             contentPadding = contentPadding.adding(contentMargins)
         }
+
+        // Pre-render the strip exposed by predictive back. Matching end padding keeps the
+        // scroll range stable without measuring the list on every gesture frame.
+        if overflowPixels > 0 {
+            contentPadding = contentPadding.adding(PaddingValues(bottom: overflow))
+            modifier = modifier.layout { measurable, constraints in
+                let placeable = measurable.measure(constraints.offset(vertical: overflowPixels))
+                return layout(width: placeable.width, height: placeable.height - overflowPixels) {
+                    placeable.place(x: 0, y: 0)
+                }
+            }
+        }
+
         let listRowSpacing = EnvironmentValues.shared._listRowSpacing
         let listVerticalArrangement = listRowSpacing != nil ? Arrangement.spacedBy(listRowSpacing!.dp) : Arrangement.Top
         // Rows don't receive the list's content padding, so lazy containers in them don't apply it again
