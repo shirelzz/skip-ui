@@ -88,7 +88,7 @@ public struct LazyVStack : View, Renderable {
                 let driver = remember(listState) { LazyScrollDriver(list: listState, items: itemCollector, density: density) }
                 // ScrollViewReader.scrollTo should jump instantly: animating is far too slow on long lazy lists, and
                 // Animation.isInWithAnimation can be true from unrelated transitions
-                ScrollDriverEffects(driver, position: EnvironmentValues.shared._scrollPosition, onGeometryChange: EnvironmentValues.shared._onScrollGeometryChange, animatesScrollToID: false, context: context)
+                ScrollDriverEffects(driver, position: EnvironmentValues.shared._scrollPosition, onGeometryChange: EnvironmentValues.shared._onScrollGeometryChange, onPhaseChange: EnvironmentValues.shared._onScrollPhaseChange, animatesScrollToID: false, context: context)
 
                 // When scrolling, the edge effects belong to this container, not to scroll containers in its items
                 EnvironmentValues.shared.setValues {
